@@ -1,0 +1,24 @@
+# Node dependencies, because committing the dependency black hole is how repos become landfills
+node_modules/
+
+# Angular / build output
+dist/
+.angular/
+.cache/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
