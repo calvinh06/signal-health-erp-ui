@@ -1,6 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
 import { AuthService } from './auth.service';
 
 @Component({
@@ -38,11 +40,45 @@ export class LoginComponent {
     this.form = fb.nonNullable.group({ email: ['', [Validators.required, Validators.email]], password: ['', Validators.required] });
   }
   submit(): void {
-    if (this.form.invalid) return;
-    this.loading.set(true); this.error.set('');
-    this.auth.login(this.form.controls.email.value, this.form.controls.password.value).subscribe({
-      next: () => void this.router.navigate(['/dashboard']),
-      error: () => { this.loading.set(false); this.error.set('Invalid email or password.'); }
+    console.info('[Signal ERP login submit]', {
+      formValid: this.form.valid,
+      emailPresent: this.form.controls.email.value.trim().length > 0,
+      passwordPresent: this.form.controls.password.value.length > 0
     });
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.loading.set(true); this.error.set('');
+    this.auth.login(this.form.controls.email.value, this.form.controls.password.value).pipe(
+      finalize(() => this.loading.set(false))
+    ).subscribe({
+      next: () => void this.router.navigate(['/dashboard']),
+      error: (error: unknown) => this.error.set(this.loginErrorMessage(error))
+    });
+  }
+
+  private loginErrorMessage(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) {
+      return error instanceof Error && error.message.includes('authentication token')
+        ? 'The server response was incomplete. Please contact support.'
+        : 'An unexpected sign-in error occurred. Please try again.';
+    }
+
+    switch (error.status) {
+      case 0:
+        return 'Cannot reach the server. Confirm the backend is running and try again.';
+      case 400:
+        return 'The sign-in request was rejected. Check the email format and try again.';
+      case 401:
+      case 403:
+        return 'Invalid email or password.';
+      case 404:
+        return 'The login service was not found. Check the API configuration.';
+      default:
+        return error.status >= 500
+          ? 'The server could not complete sign-in. Please try again shortly.'
+          : `Sign-in failed (HTTP ${error.status}). Please try again.`;
+    }
   }
 }

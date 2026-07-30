@@ -12,9 +12,12 @@ import { AuthService } from '../core/auth/auth.service';
         <nav>
           <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
           <a routerLink="/raw-materials" routerLinkActive="active">Raw Materials</a>
+          <a routerLink="/storage-locations" routerLinkActive="active">Storage Locations</a>
+          <a routerLink="/suppliers" routerLinkActive="active">Suppliers</a>
           <a routerLink="/inventory-lots" routerLinkActive="active">Inventory Lots</a>
           <a routerLink="/manufacturing" routerLinkActive="active">Manufacturing</a>
           <a routerLink="/products" routerLinkActive="active">Products</a>
+          <a routerLink="/formulas" routerLinkActive="active">Formulas</a>
           <a routerLink="/orders" routerLinkActive="active">Orders</a>
         </nav>
         <button (click)="auth.logout()">Sign out</button>

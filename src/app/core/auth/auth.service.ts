@@ -3,7 +3,7 @@ import { Injectable, computed, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 
-interface LoginResponse { token: string; }
+interface LoginResponse { token?: string; }
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -15,7 +15,11 @@ export class AuthService {
 
   login(email: string, password: string): Observable<LoginResponse> {
     return this.http.post<LoginResponse>('/api/auth/login', { email, password }).pipe(
-      tap(({ token }) => {
+      tap((response) => {
+        const token = response?.token?.trim();
+        if (!token) {
+          throw new Error('The login response did not contain an authentication token.');
+        }
         localStorage.setItem(this.tokenKey, token);
         this.tokenState.set(token);
       })
