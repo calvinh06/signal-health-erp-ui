@@ -157,6 +157,13 @@ export class OrdersService {
   importGodaddy(request: GodaddyOrderImportRequest): Observable<CustomerOrder> {
     return this.http.post<CustomerOrder>(`${this.endpoint}/imports/godaddy`, request);
   }
+  previewGodaddyPackingSlip(file: File): Observable<GodaddyOrderImportRequest[]> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http.post<GodaddyOrderImportRequest[]>(
+      `${this.endpoint}/imports/godaddy/packing-slip-preview`, body,
+    );
+  }
   markPaid(id: string, notes: string | null): Observable<CustomerOrder> {
     return this.http.post<CustomerOrder>(`${this.endpoint}/${id}/mark-paid`, {
       notes,
