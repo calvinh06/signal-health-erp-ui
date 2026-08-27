@@ -34,7 +34,7 @@ import {
         <tbody>@for(formula of filtered();track formula.id){<tr>
           <td><strong>{{ formula.formulaCode }}</strong></td>
           <td>{{ formula.productName }}<small class="sub">{{ formula.productCode }}</small></td>
-          <td>{{ formula.version }}</td><td>{{ ingredientCounts()[formula.id] ?? '—' }}</td>
+          <td>{{ formula.version }}</td><td>{{ ingredientCounts()[formula.id] }}</td>
           <td><span class="badge" [class.inactive]="!formula.active">{{ formula.active ? 'Active' : 'Inactive' }}</span></td>
           <td class="actions"><button class="link" type="button" (click)="openEdit(formula)">Open</button>
           @if(formula.active){<button class="link danger" type="button" (click)="pendingDeactivate.set(formula)">Deactivate</button>}

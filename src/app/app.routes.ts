@@ -11,6 +11,21 @@ import { FormulasComponent } from "./features/formulas/formulas";
 import { RawMaterialInventoryLotsComponent } from "./features/raw-material-inventory-lots/raw-material-inventory-lots";
 import { BatchMaterialRequirementsComponent } from "./features/batch-material-requirements/batch-material-requirements";
 import { ManufacturingBatchesComponent } from "./features/manufacturing-batches/manufacturing-batches";
+import { InventoryTransactionsComponent } from "./features/inventory-transactions/inventory-transactions";
+import { ProductInventoryLotsComponent } from "./features/product-inventory-lots/product-inventory-lots";
+import { CustomersComponent } from "./features/customers/customers";
+import { PackageConfigurationsComponent } from "./features/package-configurations/package-configurations";
+import { PackagingRunsComponent } from "./features/packaging-runs/packaging-runs";
+import { QualityChecksComponent } from "./features/quality-checks/quality-checks";
+import { TraceabilityComponent } from "./features/traceability/traceability";
+import { OrdersComponent } from "./features/orders/orders";
+import { FulfillmentsComponent } from "./features/fulfillments/fulfillments";
+import { PurchaseOrdersComponent } from "./features/purchase-orders/purchase-orders";
+import { SalesChannelsComponent } from "./features/sales-channels/sales-channels";
+import { PaymentChannelsComponent } from "./features/payment-channels/payment-channels";
+import { PaymentTransactionsComponent } from "./features/payment-transactions/payment-transactions";
+import { PaymentWebhookEventsComponent } from "./features/payment-webhook-events/payment-webhook-events";
+import { FulfillmentChannelsComponent } from "./features/fulfillment-channels/fulfillment-channels";
 
 export const routes: Routes = [
   { path: "login", component: LoginComponent },
@@ -27,6 +42,30 @@ export const routes: Routes = [
       { path: "formulas", component: FormulasComponent },
       { path: "inventory-lots", component: RawMaterialInventoryLotsComponent },
       { path: "manufacturing", component: ManufacturingBatchesComponent },
+      {
+        path: "inventory-transactions",
+        component: InventoryTransactionsComponent,
+      },
+      {
+        path: "product-inventory-lots",
+        component: ProductInventoryLotsComponent,
+      },
+      { path: "customers", component: CustomersComponent },
+      {
+        path: "package-configurations",
+        component: PackageConfigurationsComponent,
+      },
+      { path: "packaging-runs", component: PackagingRunsComponent },
+      { path: "quality-checks", component: QualityChecksComponent },
+      { path: "traceability", component: TraceabilityComponent },
+      { path: "orders", component: OrdersComponent },
+      { path: "sales-channels", component: SalesChannelsComponent },
+      { path: "payment-channels", component: PaymentChannelsComponent },
+      { path: "payment-transactions", component: PaymentTransactionsComponent },
+      { path: "payment-webhook-events", component: PaymentWebhookEventsComponent },
+      { path: "fulfillments", component: FulfillmentsComponent },
+      { path: "fulfillment-channels", component: FulfillmentChannelsComponent },
+      { path: "purchase-orders", component: PurchaseOrdersComponent },
       {
         path: "batch-material-requirements",
         component: BatchMaterialRequirementsComponent,

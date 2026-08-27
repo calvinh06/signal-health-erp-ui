@@ -14,6 +14,8 @@ import {
   BatchMaterialRequirement,
   BatchMaterialRequirementsService,
   ManufacturingBatch,
+  RawMaterialInventoryLot,
+  StorageLocation,
 } from "./batch-material-requirements.service";
 
 @Component({
@@ -26,7 +28,8 @@ import {
         <p class="eyebrow">MANUFACTURING CONTROL</p>
         <h1>Batch Material Requirements</h1>
         <span
-          >Generate and print the controlled ingredient weigh-out sheet.</span
+          >Print the controlled weigh-out sheet, record actuals, and complete
+          the batch.</span
         >
       </div>
     </section>
@@ -34,6 +37,12 @@ import {
       <div class="notice error no-print">
         <span>{{ error() }}</span
         ><button type="button" (click)="error.set('')">×</button>
+      </div>
+    }
+    @if (notice()) {
+      <div class="notice success no-print">
+        <span>{{ notice() }}</span
+        ><button type="button" (click)="notice.set('')">×</button>
       </div>
     }
     <section class="selector no-print">
@@ -68,6 +77,13 @@ import {
         </button>
       }
       @if (requirements().length) {
+        <button
+          class="secondary"
+          type="button"
+          (click)="entryMode.set(!entryMode())"
+        >
+          {{ entryMode() ? "View production sheet" : "Enter completed values" }}
+        </button>
         <button class="primary" type="button" (click)="print()">
           Print batch sheet
         </button>
@@ -82,6 +98,245 @@ import {
         <strong>Select a manufacturing batch</strong
         ><span>The formula will provide its ingredient requirements.</span>
       </div>
+    } @else if (entryMode()) {
+      <section class="entry-card no-print">
+        <header>
+          <div>
+            <p class="eyebrow">ELECTRONIC BATCH RECORD</p>
+            <h2>Enter completed values</h2>
+            <span
+              >Transcribe the lot numbers and actual weights from the printed
+              production sheet.</span
+            >
+          </div>
+          <strong>{{ selectedBatch()!.batchNumber }}</strong>
+        </header>
+        @if (selectedBatch()!.status !== "IN_PROGRESS") {
+          <div class="notice warning">
+            Start this batch before recording production values. Saved values
+            remain visible.
+          </div>
+        }
+        <div class="entry-table-wrap">
+          <table class="entry-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Raw material</th><th>Target</th
+                ><th>Inventory lot used</th><th>Actual amount added</th
+                ><th>Recorded</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of requirements(); track r.id; let index = $index) {
+                <tr>
+                  <td>{{ r.displayOrder ?? index + 1 }}</td>
+                  <td>
+                    <strong>{{ r.rawMaterialName }}</strong
+                    ><small>{{ r.rawMaterialCode }}</small>
+                  </td>
+                  <td>
+                    {{ r.targetQuantity | number: "1.4-4" }}
+                    {{ unit(r.unitOfMeasure) }}
+                  </td>
+                  <td>
+                    @if (r.actualQuantity != null) {
+                      <strong>{{ r.rawMaterialInventoryLotNumber }}</strong>
+                    } @else {
+                      <select
+                        [ngModel]="lotInput(r.id)"
+                        (ngModelChange)="setLotInput(r.id, $event)"
+                      >
+                        <option value="">Select released lot</option>
+                        @for (lot of lotsFor(r.rawMaterialId); track lot.id) {
+                          <option [value]="lot.id">
+                            {{ lot.internalLotNumber }} — {{ lot.quantityOnHand }}
+                            {{ unit(lot.unitOfMeasure) }} available
+                          </option>
+                        }
+                      </select>
+                    }
+                  </td>
+                  <td>
+                    @if (r.actualQuantity != null) {
+                      <strong
+                        >{{ r.actualQuantity | number: "1.4-4" }}
+                        {{ unit(r.unitOfMeasure) }}</strong
+                      >
+                    } @else {
+                      <div class="quantity-input">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.0001"
+                          [ngModel]="amountInput(r.id)"
+                          (ngModelChange)="setAmountInput(r.id, $event)"
+                        /><span>{{ unit(r.unitOfMeasure) }}</span>
+                      </div>
+                    }
+                  </td>
+                  <td>
+                    {{
+                      r.completedAt
+                        ? (r.completedAt | date: "short")
+                        : "Not recorded"
+                    }}
+                  </td>
+                  <td>
+                    @if (r.actualQuantity == null) {
+                      <button
+                        class="primary compact"
+                        type="button"
+                        [disabled]="
+                          selectedBatch()!.status !== 'IN_PROGRESS' ||
+                          savingRequirementId() === r.id
+                        "
+                        (click)="saveWeight(r)"
+                      >
+                        {{
+                          savingRequirementId() === r.id ? "Saving…" : "Save"
+                        }}
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <section class="yield-entry">
+          <div>
+            <span>Total actual material added</span
+            ><strong>{{ totalActualAdded() | number: "1.4-4" }} g</strong>
+          </div>
+          <label
+            >Final net batch weight
+            <div class="quantity-input">
+              <input
+                type="number"
+                min="0"
+                step="0.0001"
+                [ngModel]="netYieldInput()"
+                (ngModelChange)="netYieldInput.set($event)"
+              /><span>{{ batchUnit() }}</span>
+            </div>
+          </label>
+          <button
+            class="primary"
+            type="button"
+            [disabled]="
+              selectedBatch()!.status !== 'IN_PROGRESS' ||
+              savingYield() ||
+              !allWeightsRecorded()
+            "
+            (click)="saveNetYield()"
+          >
+            {{ savingYield() ? "Saving…" : "Save net batch weight" }}
+          </button>
+          <div>
+            <span>Mixer/process loss</span
+            ><strong>{{ processLoss() | number: "1.4-4" }} g</strong>
+          </div>
+          <div>
+            <span>Actual recovery</span
+            ><strong>{{ recoveryPercent() | number: "1.2-2" }}%</strong>
+          </div>
+        </section>
+        <section class="completion">
+          <div>
+            <p class="eyebrow">FINALIZE PRODUCTION</p>
+            <h3>Complete manufacturing batch</h3>
+            @if (selectedBatch()!.status !== "IN_PROGRESS") {
+              <span
+                >Current quality disposition:
+                {{ selectedBatch()!.status }}.</span
+              >
+            } @else {
+              <span
+                >Choose where the finished product will be held. Completion
+                creates the product lot in quarantine for review.</span
+              >
+            }
+          </div>
+          @if (selectedBatch()!.status === "IN_PROGRESS") {
+            <label
+              >Finished-product storage location
+              <select
+                [ngModel]="storageLocationId()"
+                (ngModelChange)="storageLocationId.set($event)"
+              >
+                <option value="">Select a storage location</option>
+                @for (location of activeStorageLocations(); track location.id) {
+                  <option [value]="location.id">
+                    {{ location.code }} — {{ location.name }}
+                  </option>
+                }
+              </select>
+            </label>
+            <button
+              class="complete-button"
+              type="button"
+              [disabled]="
+                !selectedBatch()!.actualQuantity ||
+                !storageLocationId() ||
+                completing()
+              "
+              (click)="completeBatch()"
+            >
+              {{ completing() ? "Completing…" : "Complete batch" }}
+            </button>
+          } @else {
+            <span class="status-chip">{{ selectedBatch()!.status }}</span>
+          }
+        </section>
+        @if (
+          canTransitionTo("RELEASED") ||
+          canTransitionTo("QUARANTINED") ||
+          canTransitionTo("REJECTED")
+        ) {
+          <section class="disposition">
+            <div>
+              <p class="eyebrow">QUALITY DISPOSITION</p>
+              <h3>Review completed batch</h3>
+              <span
+                >Release acceptable product, retain it in quarantine, or reject
+                it with a documented reason.</span
+              >
+            </div>
+            <div class="disposition-actions">
+              @if (canTransitionTo("RELEASED")) {
+                <button
+                  class="release-button"
+                  type="button"
+                  [disabled]="transitioning()"
+                  (click)="releaseBatch()"
+                >
+                  Release batch
+                </button>
+              }
+              @if (canTransitionTo("QUARANTINED")) {
+                <button
+                  class="quarantine-button"
+                  type="button"
+                  [disabled]="transitioning()"
+                  (click)="quarantineBatch()"
+                >
+                  Quarantine
+                </button>
+              }
+              @if (canTransitionTo("REJECTED")) {
+                <button
+                  class="reject-button"
+                  type="button"
+                  [disabled]="transitioning()"
+                  (click)="rejectBatch()"
+                >
+                  Reject batch
+                </button>
+              }
+            </div>
+          </section>
+        }
+      </section>
     } @else {
       <article class="batch-sheet">
         <header class="print-header">
@@ -291,6 +546,15 @@ import {
         background: #faeaea;
         color: #943a3a;
       }
+      .notice.success {
+        background: #e5f5ed;
+        color: #236347;
+      }
+      .notice.warning {
+        margin-top: 16px;
+        background: #fff4d8;
+        color: #76530a;
+      }
       .notice button {
         border: 0;
         background: none;
@@ -453,6 +717,193 @@ import {
       .empty {
         min-height: 160px;
       }
+      .entry-card {
+        margin-top: 20px;
+        padding: 24px;
+        border: 1px solid #d7dfdc;
+        border-radius: 12px;
+        background: white;
+      }
+      .entry-card > header {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        align-items: start;
+      }
+      .entry-card h2 {
+        margin: 0 0 4px;
+      }
+      .entry-card header span {
+        color: #71807b;
+      }
+      .entry-table-wrap {
+        margin-top: 20px;
+        overflow-x: auto;
+      }
+      .entry-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .entry-table th,
+      .entry-table td {
+        padding: 11px 9px;
+        border-bottom: 1px solid #dce4e1;
+        text-align: left;
+        font-size: 12px;
+      }
+      .entry-table th {
+        color: #52645e;
+        font-size: 10px;
+        text-transform: uppercase;
+      }
+      .entry-table small {
+        display: block;
+        color: #71807b;
+      }
+      .entry-table select,
+      .quantity-input input {
+        min-height: 38px;
+        border: 1px solid #cbd7d3;
+        border-radius: 8px;
+        background: white;
+      }
+      .entry-table select {
+        min-width: 220px;
+        padding: 0 8px;
+      }
+      .quantity-input {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .quantity-input input {
+        width: 130px;
+        padding: 0 9px;
+      }
+      .compact {
+        padding: 8px 12px;
+      }
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+      .yield-entry {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 18px 28px;
+        margin-top: 24px;
+        padding: 18px;
+        border-radius: 10px;
+        background: #f4f8f6;
+      }
+      .yield-entry > div,
+      .yield-entry label {
+        display: grid;
+        gap: 5px;
+        color: #52645e;
+        font-size: 11px;
+        font-weight: 750;
+      }
+      .yield-entry strong {
+        color: #17201d;
+        font-size: 17px;
+      }
+      .completion {
+        display: grid;
+        grid-template-columns: minmax(280px, 1fr) minmax(260px, 380px) auto;
+        align-items: end;
+        gap: 22px;
+        margin-top: 20px;
+        padding: 20px;
+        border: 1px solid #d7dfdc;
+        border-radius: 10px;
+      }
+      .completion h3 {
+        margin: 0 0 4px;
+      }
+      .completion > div > span {
+        color: #71807b;
+        font-size: 12px;
+      }
+      .completion label {
+        display: grid;
+        gap: 6px;
+        color: #52645e;
+        font-size: 11px;
+        font-weight: 750;
+      }
+      .completion select {
+        min-height: 42px;
+        padding: 0 10px;
+        border: 1px solid #cbd7d3;
+        border-radius: 8px;
+        background: white;
+      }
+      .complete-button {
+        min-height: 42px;
+        padding: 0 18px;
+        border: 0;
+        border-radius: 9px;
+        background: #2d7459;
+        color: white;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .status-chip {
+        align-self: center;
+        padding: 8px 12px;
+        border-radius: 999px;
+        background: #e5f5ed;
+        color: #236347;
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .disposition {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        margin-top: 16px;
+        padding: 20px;
+        border: 1px solid #d7dfdc;
+        border-radius: 10px;
+        background: #fafcfb;
+      }
+      .disposition h3 {
+        margin: 0 0 4px;
+      }
+      .disposition > div > span {
+        color: #71807b;
+        font-size: 12px;
+      }
+      .disposition-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+      }
+      .disposition-actions button {
+        min-height: 40px;
+        padding: 0 15px;
+        border-radius: 8px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .release-button {
+        border: 0;
+        background: #2d7459;
+        color: white;
+      }
+      .quarantine-button {
+        border: 1px solid #d6a52a;
+        background: #fff6da;
+        color: #76530a;
+      }
+      .reject-button {
+        border: 1px solid #c86767;
+        background: #fff0f0;
+        color: #913b3b;
+      }
       @media (max-width: 900px) {
         .selector {
           flex-wrap: wrap;
@@ -465,6 +916,13 @@ import {
         }
         .batch-sheet {
           padding: 18px;
+        }
+        .completion {
+          grid-template-columns: 1fr;
+        }
+        .disposition {
+          align-items: flex-start;
+          flex-direction: column;
         }
       }
       @media print {
@@ -511,12 +969,49 @@ export class BatchMaterialRequirementsComponent implements OnInit {
   readonly requirementsLoading = signal(false);
   readonly generating = signal(false);
   readonly error = signal("");
+  readonly notice = signal("");
   readonly printedAt = signal(new Date());
+  readonly entryMode = signal(false);
+  readonly inventoryLots = signal<RawMaterialInventoryLot[]>([]);
+  readonly storageLocations = signal<StorageLocation[]>([]);
+  readonly storageLocationId = signal("");
+  readonly lotInputs = signal<Record<string, string>>({});
+  readonly amountInputs = signal<Record<string, string>>({});
+  readonly savingRequirementId = signal("");
+  readonly savingYield = signal(false);
+  readonly completing = signal(false);
+  readonly transitioning = signal(false);
+  readonly netYieldInput = signal("");
   readonly selectedBatch = computed(
     () => this.batches().find((x) => x.id === this.selectedBatchId()) || null,
   );
   readonly totalTarget = computed(() =>
     this.requirements().reduce((sum, x) => sum + Number(x.targetQuantity), 0),
+  );
+  readonly totalActualAdded = computed(() =>
+    this.requirements().reduce(
+      (sum, x) => sum + Number(x.actualQuantity ?? 0),
+      0,
+    ),
+  );
+  readonly processLoss = computed(() =>
+    Math.max(0, this.totalActualAdded() - Number(this.netYieldInput() || 0)),
+  );
+  readonly recoveryPercent = computed(() => {
+    const input = this.totalActualAdded();
+    return input > 0 ? (Number(this.netYieldInput() || 0) / input) * 100 : 0;
+  });
+  readonly allWeightsRecorded = computed(
+    () =>
+      this.requirements().length > 0 &&
+      this.requirements().every(
+        (requirement) => requirement.actualQuantity != null,
+      ),
+  );
+  readonly activeStorageLocations = computed(() =>
+    this.storageLocations()
+      .filter((location) => location.active)
+      .sort((a, b) => a.code.localeCompare(b.code)),
   );
   ngOnInit(): void {
     this.loadBatches();
@@ -549,12 +1044,27 @@ export class BatchMaterialRequirementsComponent implements OnInit {
     this.service.getRequirements(id).subscribe({
       next: (v) => {
         this.requirements.set(v);
+        this.netYieldInput.set(
+          this.selectedBatch()?.actualQuantity?.toString() || "",
+        );
         this.requirementsLoading.set(false);
       },
       error: (e) => {
         this.error.set(this.message(e, "Requirements could not be loaded."));
         this.requirementsLoading.set(false);
       },
+    });
+    this.service.getInventoryLots().subscribe({
+      next: (v) => this.inventoryLots.set(v),
+      error: (e) =>
+        this.error.set(this.message(e, "Inventory lots could not be loaded.")),
+    });
+    this.service.getStorageLocations().subscribe({
+      next: (locations) => this.storageLocations.set(locations),
+      error: (e) =>
+        this.error.set(
+          this.message(e, "Storage locations could not be loaded."),
+        ),
     });
   }
   generate(): void {
@@ -573,8 +1083,173 @@ export class BatchMaterialRequirementsComponent implements OnInit {
     });
   }
   print(): void {
+    this.entryMode.set(false);
     this.printedAt.set(new Date());
     setTimeout(() => window.print());
+  }
+  lotsFor(rawMaterialId: string): RawMaterialInventoryLot[] {
+    return this.inventoryLots().filter(
+      (lot) =>
+        lot.rawMaterialId === rawMaterialId &&
+        lot.status === "RELEASED" &&
+        Number(lot.quantityOnHand) > 0,
+    );
+  }
+  lotInput(id: string): string {
+    return this.lotInputs()[id] || "";
+  }
+  amountInput(id: string): string {
+    return this.amountInputs()[id] || "";
+  }
+  setLotInput(id: string, value: string): void {
+    this.lotInputs.update((values) => ({ ...values, [id]: value }));
+  }
+  setAmountInput(id: string, value: string): void {
+    this.amountInputs.update((values) => ({ ...values, [id]: value }));
+  }
+  saveWeight(requirement: BatchMaterialRequirement): void {
+    const lotId = this.lotInput(requirement.id);
+    const amount = Number(this.amountInput(requirement.id));
+    if (!lotId || !Number.isFinite(amount) || amount <= 0) {
+      this.error.set("Select a released inventory lot and enter an actual amount greater than zero.");
+      return;
+    }
+    this.savingRequirementId.set(requirement.id);
+    this.service.recordWeight(requirement.id, lotId, amount, null).subscribe({
+      next: (saved) => {
+        this.requirements.update((items) =>
+          items.map((item) => (item.id === saved.id ? saved : item)),
+        );
+        this.notice.set(`${saved.rawMaterialName} actual amount saved.`);
+        this.service.getInventoryLots().subscribe({
+          next: (lots) => this.inventoryLots.set(lots),
+        });
+        this.savingRequirementId.set("");
+      },
+      error: (e) => {
+        this.error.set(this.message(e, "The actual material amount could not be saved."));
+        this.savingRequirementId.set("");
+      },
+    });
+  }
+  saveNetYield(): void {
+    const batchId = this.selectedBatchId();
+    const amount = Number(this.netYieldInput());
+    if (!batchId || !Number.isFinite(amount) || amount <= 0) {
+      this.error.set("Enter a final net batch weight greater than zero.");
+      return;
+    }
+    this.savingYield.set(true);
+    this.service.recordNetYield(batchId, amount).subscribe({
+      next: (saved) => {
+        this.batches.update((items) =>
+          items.map((item) => (item.id === saved.id ? saved : item)),
+        );
+        this.notice.set("Final net batch weight saved.");
+        this.savingYield.set(false);
+      },
+      error: (e) => {
+        this.error.set(this.message(e, "The net batch weight could not be saved."));
+        this.savingYield.set(false);
+      },
+    });
+  }
+  completeBatch(): void {
+    const batch = this.selectedBatch();
+    const locationId = this.storageLocationId();
+    const actualQuantity = Number(batch?.actualQuantity);
+    if (!batch || !locationId || !Number.isFinite(actualQuantity) || actualQuantity <= 0) {
+      this.error.set(
+        "Save the net batch weight and select a finished-product storage location.",
+      );
+      return;
+    }
+    if (
+      !confirm(
+        `Complete ${batch.batchNumber} with a net yield of ${actualQuantity} ${this.batchUnit()}?`,
+      )
+    )
+      return;
+    this.completing.set(true);
+    this.service
+      .completeBatch(batch.id, locationId, actualQuantity)
+      .subscribe({
+        next: (saved) => {
+          this.batches.update((items) =>
+            items.map((item) => (item.id === saved.id ? saved : item)),
+          );
+          this.notice.set(
+            "Batch completed. The finished-product lot is now in quarantine.",
+          );
+          this.completing.set(false);
+        },
+        error: (e) => {
+          this.error.set(this.message(e, "The batch could not be completed."));
+          this.completing.set(false);
+        },
+      });
+  }
+  canTransitionTo(status: string): boolean {
+    return this.selectedBatch()?.allowedTransitions?.includes(status) ?? false;
+  }
+  releaseBatch(): void {
+    const batch = this.selectedBatch();
+    if (!batch || !confirm(`Release ${batch.batchNumber} to available inventory?`))
+      return;
+    this.transitioning.set(true);
+    this.service.releaseBatch(batch.id).subscribe({
+      next: (saved) =>
+        this.finishDisposition(
+          saved,
+          "Batch released. The finished product is available inventory.",
+        ),
+      error: (e) => this.failDisposition(e, "The batch could not be released."),
+    });
+  }
+  quarantineBatch(): void {
+    const batch = this.selectedBatch();
+    if (!batch) return;
+    const reason = prompt("Enter the reason for quarantining this batch:");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      this.error.set("A quarantine reason is required.");
+      return;
+    }
+    this.transitioning.set(true);
+    this.service.quarantineBatch(batch.id, reason.trim()).subscribe({
+      next: (saved) =>
+        this.finishDisposition(saved, "Batch placed in quarantine."),
+      error: (e) =>
+        this.failDisposition(e, "The batch could not be quarantined."),
+    });
+  }
+  rejectBatch(): void {
+    const batch = this.selectedBatch();
+    if (!batch) return;
+    const reason = prompt("Enter the reason for rejecting this batch:");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      this.error.set("A rejection reason is required.");
+      return;
+    }
+    if (!confirm(`Reject ${batch.batchNumber}? This product will not be releasable.`))
+      return;
+    this.transitioning.set(true);
+    this.service.rejectBatch(batch.id, reason.trim()).subscribe({
+      next: (saved) => this.finishDisposition(saved, "Batch rejected."),
+      error: (e) => this.failDisposition(e, "The batch could not be rejected."),
+    });
+  }
+  private finishDisposition(saved: ManufacturingBatch, message: string): void {
+    this.batches.update((items) =>
+      items.map((item) => (item.id === saved.id ? saved : item)),
+    );
+    this.notice.set(message);
+    this.transitioning.set(false);
+  }
+  private failDisposition(e: HttpErrorResponse, fallback: string): void {
+    this.error.set(this.message(e, fallback));
+    this.transitioning.set(false);
   }
   unit(value: string): string {
     return value.toLowerCase();

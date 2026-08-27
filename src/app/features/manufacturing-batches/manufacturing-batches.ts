@@ -13,6 +13,7 @@ import { Router } from "@angular/router";
 import { forkJoin } from "rxjs";
 import { Formula, FormulasService } from "../formulas/formulas.service";
 import { Product, ProductsService } from "../products/products.service";
+import { ElectronicReviewPanelComponent } from "../electronic-reviews/electronic-review-panel";
 import {
   ManufacturingBatch,
   ManufacturingBatchRequest,
@@ -21,7 +22,7 @@ import {
 
 @Component({
   selector: "app-manufacturing-batches",
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ElectronicReviewPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page-heading">
@@ -132,6 +133,8 @@ import {
                         Start batch
                       </button>
                     }
+                    <button class="link" type="button" (click)="reviewBatch.set(b)">Review & signatures</button>
+                    <button class="link" type="button" (click)="downloadBatchRecord(b)">Download batch record</button>
                   </td>
                 </tr>
               }
@@ -240,6 +243,9 @@ import {
           </div>
         </form>
       </aside>
+    }
+    @if (reviewBatch()) {
+      <app-electronic-review-panel recordType="MANUFACTURING_BATCH" [recordId]="reviewBatch()!.id" [recordNumber]="reviewBatch()!.batchNumber" (closed)="reviewBatch.set(null)" />
     }
   `,
   styles: [
@@ -577,12 +583,14 @@ export class ManufacturingBatchesComponent implements OnInit {
   readonly notice = signal("");
   readonly query = signal("");
   readonly statusFilter = signal("all");
+  readonly selectedProductId = signal("");
+  readonly reviewBatch = signal<ManufacturingBatch | null>(null);
   readonly activeProducts = computed(() =>
     this.products().filter((x) => x.active),
   );
   readonly matchingFormulas = computed(() =>
     this.formulas().filter(
-      (x) => x.active && x.productId === this.form.controls.productId.value,
+      (x) => x.active && x.productId === this.selectedProductId(),
     ),
   );
   readonly filtered = computed(() => {
@@ -633,6 +641,7 @@ export class ManufacturingBatchesComponent implements OnInit {
     });
   }
   openCreate(): void {
+    this.selectedProductId.set("");
     this.form.reset({
       batchNumber: "",
       productId: "",
@@ -649,6 +658,7 @@ export class ManufacturingBatchesComponent implements OnInit {
     if (!this.saving()) this.editorOpen.set(false);
   }
   productChanged(): void {
+    this.selectedProductId.set(this.form.controls.productId.value);
     this.form.controls.formulaId.setValue("");
     const product = this.products().find(
       (x) => x.id === this.form.controls.productId.value,
@@ -709,6 +719,20 @@ export class ManufacturingBatchesComponent implements OnInit {
         this.error.set(this.message(e, "The batch could not be started.")),
     });
   }
+  downloadBatchRecord(b: ManufacturingBatch): void {
+    this.service.downloadBatchRecord(b.id).subscribe({
+      next: (response) => {
+        this.saveDownload(
+          response.body,
+          response.headers.get("content-disposition"),
+          `BATCH-RECORD-${b.batchNumber}.pdf`,
+        );
+        this.show("Complete batch record downloaded.");
+      },
+      error: (e) =>
+        this.error.set(this.message(e, "The batch record could not be generated.")),
+    });
+  }
   invalid(
     name: "batchNumber" | "productId" | "formulaId" | "targetQuantity",
   ): boolean {
@@ -727,6 +751,16 @@ export class ManufacturingBatchesComponent implements OnInit {
   private show(v: string): void {
     this.notice.set(v);
     setTimeout(() => this.notice.set(""), 4000);
+  }
+  private saveDownload(blob: Blob | null, disposition: string | null, fallback: string): void {
+    if (!blob) return;
+    const name = disposition?.match(/filename="?([^";]+)"?/i)?.[1] || fallback;
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = name;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
   private message(e: HttpErrorResponse, f: string): string {
     if (e.status === 0)

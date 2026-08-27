@@ -14,11 +14,26 @@ import { AuthService } from '../core/auth/auth.service';
           <a routerLink="/raw-materials" routerLinkActive="active">Raw Materials</a>
           <a routerLink="/storage-locations" routerLinkActive="active">Storage Locations</a>
           <a routerLink="/suppliers" routerLinkActive="active">Suppliers</a>
-          <a routerLink="/inventory-lots" routerLinkActive="active">Inventory Lots</a>
+          <a routerLink="/purchase-orders" routerLinkActive="active">Purchase Orders</a>
+          <a routerLink="/inventory-lots" routerLinkActive="active">Raw Material Lots</a>
+          <a routerLink="/product-inventory-lots" routerLinkActive="active">Product Inventory</a>
+          <a routerLink="/inventory-transactions" routerLinkActive="active">Inventory Transactions</a>
           <a routerLink="/manufacturing" routerLinkActive="active">Manufacturing</a>
+          <a routerLink="/batch-material-requirements" routerLinkActive="active">Batch Requirements</a>
           <a routerLink="/products" routerLinkActive="active">Products</a>
           <a routerLink="/formulas" routerLinkActive="active">Formulas</a>
+          <a routerLink="/package-configurations" routerLinkActive="active">Package Configurations</a>
+          <a routerLink="/packaging-runs" routerLinkActive="active">Packaging Runs</a>
+          <a routerLink="/quality-checks" routerLinkActive="active">Quality Checks</a>
+          <a routerLink="/traceability" routerLinkActive="active">Lot Genealogy & Recalls</a>
+          <a routerLink="/customers" routerLinkActive="active">Customers</a>
+          <a routerLink="/sales-channels" routerLinkActive="active">Sales Channels</a>
+          <a routerLink="/payment-channels" routerLinkActive="active">Payment Channels</a>
+          <a routerLink="/payment-transactions" routerLinkActive="active">Transaction Ledger</a>
+          <a routerLink="/payment-webhook-events" routerLinkActive="active">Webhook Events</a>
           <a routerLink="/orders" routerLinkActive="active">Orders</a>
+          <a routerLink="/fulfillments" routerLinkActive="active">Fulfillments</a>
+          <a routerLink="/fulfillment-channels" routerLinkActive="active">Fulfillment Channels</a>
         </nav>
         <button (click)="auth.logout()">Sign out</button>
       </aside>
