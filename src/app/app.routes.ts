@@ -27,6 +27,10 @@ import { PaymentTransactionsComponent } from "./features/payment-transactions/pa
 import { PaymentWebhookEventsComponent } from "./features/payment-webhook-events/payment-webhook-events";
 import { FulfillmentChannelsComponent } from "./features/fulfillment-channels/fulfillment-channels";
 import { PurchasingChannelsComponent } from "./features/purchasing-channels/purchasing-channels";
+import { EquipmentComponent } from "./features/equipment/equipment";
+import { EquipmentServiceHistoryComponent } from "./features/equipment/equipment-service-history";
+import { EquipmentConfigurationComponent } from "./features/equipment/equipment-configuration";
+import { EquipmentServiceDashboardComponent } from "./features/equipment/equipment-service-dashboard";
 
 export const routes: Routes = [
   { path: "login", component: LoginComponent },
@@ -68,6 +72,10 @@ export const routes: Routes = [
       { path: "fulfillment-channels", component: FulfillmentChannelsComponent },
       { path: "purchase-orders", component: PurchaseOrdersComponent },
       { path: "purchasing-channels", component: PurchasingChannelsComponent },
+      { path: "equipment", component: EquipmentComponent },
+      { path: "equipment/:id/service-history", component: EquipmentServiceHistoryComponent },
+      { path: "equipment-configuration", component: EquipmentConfigurationComponent },
+      { path: "equipment-service", component: EquipmentServiceDashboardComponent },
       {
         path: "batch-material-requirements",
         component: BatchMaterialRequirementsComponent,

@@ -20,6 +20,9 @@ import { AuthService } from '../core/auth/auth.service';
           <a routerLink="/product-inventory-lots" routerLinkActive="active">Product Inventory</a>
           <a routerLink="/inventory-transactions" routerLinkActive="active">Inventory Transactions</a>
           <a routerLink="/manufacturing" routerLinkActive="active">Manufacturing</a>
+          <a routerLink="/equipment" routerLinkActive="active">Equipment</a>
+          <a routerLink="/equipment-service" routerLinkActive="active">Equipment Service</a>
+          <a routerLink="/equipment-configuration" routerLinkActive="active">Equipment Configuration</a>
           <a routerLink="/batch-material-requirements" routerLinkActive="active">Batch Requirements</a>
           <a routerLink="/products" routerLinkActive="active">Products</a>
           <a routerLink="/formulas" routerLinkActive="active">Formulas</a>
