@@ -15,6 +15,7 @@ import { AuthService } from '../core/auth/auth.service';
           <a routerLink="/storage-locations" routerLinkActive="active">Storage Locations</a>
           <a routerLink="/suppliers" routerLinkActive="active">Suppliers</a>
           <a routerLink="/purchase-orders" routerLinkActive="active">Purchase Orders</a>
+          <a routerLink="/purchasing-channels" routerLinkActive="active">Purchasing Channels</a>
           <a routerLink="/inventory-lots" routerLinkActive="active">Raw Material Lots</a>
           <a routerLink="/product-inventory-lots" routerLinkActive="active">Product Inventory</a>
           <a routerLink="/inventory-transactions" routerLinkActive="active">Inventory Transactions</a>

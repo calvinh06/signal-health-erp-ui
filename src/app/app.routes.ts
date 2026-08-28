@@ -26,6 +26,7 @@ import { PaymentChannelsComponent } from "./features/payment-channels/payment-ch
 import { PaymentTransactionsComponent } from "./features/payment-transactions/payment-transactions";
 import { PaymentWebhookEventsComponent } from "./features/payment-webhook-events/payment-webhook-events";
 import { FulfillmentChannelsComponent } from "./features/fulfillment-channels/fulfillment-channels";
+import { PurchasingChannelsComponent } from "./features/purchasing-channels/purchasing-channels";
 
 export const routes: Routes = [
   { path: "login", component: LoginComponent },
@@ -66,6 +67,7 @@ export const routes: Routes = [
       { path: "fulfillments", component: FulfillmentsComponent },
       { path: "fulfillment-channels", component: FulfillmentChannelsComponent },
       { path: "purchase-orders", component: PurchaseOrdersComponent },
+      { path: "purchasing-channels", component: PurchasingChannelsComponent },
       {
         path: "batch-material-requirements",
         component: BatchMaterialRequirementsComponent,

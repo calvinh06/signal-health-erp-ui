@@ -1,12 +1,18 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { PurchasingChannelConfiguration } from '../purchasing-channels/purchasing-channels.service';
 
 export interface Supplier {
   id: string;
   name: string;
   contactName: string | null;
   email: string | null;
+  purchasingChannel: 'MANUAL' | 'EMAIL';
+  preferredPurchasingChannel: PurchasingChannelConfiguration | null;
+  purchasingEmail: string | null;
+  purchasingEmailCc: string | null;
+  purchasingEmailSubject: string | null;
   phone: string | null;
   website: string | null;
   addressLine1: string | null;

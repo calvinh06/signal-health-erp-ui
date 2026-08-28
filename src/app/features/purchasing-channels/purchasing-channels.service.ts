@@ -1,0 +1,4 @@
+import {HttpClient} from '@angular/common/http';import {inject,Injectable} from '@angular/core';import {Observable} from 'rxjs';
+export interface PurchasingChannelConfiguration{id:string;code:string;channelType:'MANUAL'|'EMAIL';displayName:string;enabled:boolean;senderEmail:string|null;defaultCc:string|null;subjectTemplate:string|null;updatedAt:string;}
+export type PurchasingChannelRequest=Omit<PurchasingChannelConfiguration,'id'|'updatedAt'>;
+@Injectable({providedIn:'root'})export class PurchasingChannelsService{private http=inject(HttpClient);private endpoint='/api/purchasing-channels';all():Observable<PurchasingChannelConfiguration[]>{return this.http.get<PurchasingChannelConfiguration[]>(this.endpoint)}create(r:PurchasingChannelRequest){return this.http.post<PurchasingChannelConfiguration>(this.endpoint,r)}update(id:string,r:PurchasingChannelRequest){return this.http.put<PurchasingChannelConfiguration>(`${this.endpoint}/${id}`,r)}}

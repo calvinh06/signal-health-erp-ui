@@ -21,6 +21,18 @@ export interface OrderFulfillment {
   status: string;
   carrier: string | null;
   trackingNumber: string | null;
+  shippoTransactionId:string|null;
+  shippoRateId:string|null;
+  shippingLabelUrl:string|null;
+  shippingLabelFormat:string|null;
+  shippingService:string|null;
+  shippingCost:number|null;
+  shippingCurrency:string|null;
+  shippoTestMode:boolean|null;
+  carrierTrackingStatus:string|null;
+  carrierTrackingDetails:string|null;
+  carrierTrackingStatusAt:string|null;
+  carrierTrackingEventReceivedAt:string|null;
   notes: string | null;
   allocatedAt: string | null;
   pickedAt: string | null;
@@ -49,6 +61,22 @@ export interface CreateFulfillmentRequest {
     productInventoryLotId: string;
     quantity: number;
   }>;
+}
+
+export interface ShippoAddressValidation {
+  valid:boolean; objectId:string|null; name:string|null; street1:string|null; street2:string|null;
+  city:string|null; state:string|null; postalCode:string|null; country:string|null; messages:string[];
+}
+export interface ShippoRate {
+  objectId:string; carrier:string; serviceName:string; serviceToken:string; amount:number;
+  currency:string; estimatedDays:number|null; durationTerms:string|null; attributes:string[];
+}
+export interface ShippoRateQuote {
+  shipmentId:string|null; testMode:boolean; destination:ShippoAddressValidation;
+  rates:ShippoRate[]; messages:string[];
+}
+export interface ShippoRefundResult {
+  refundId:string|null; status:string; message:string; fulfillment:OrderFulfillment;
 }
 
 @Injectable({ providedIn: "root" })
@@ -86,5 +114,24 @@ export class FulfillmentsService {
 
   cancel(id: string, notes: string | null): Observable<OrderFulfillment> {
     return this.http.post<OrderFulfillment>(`${this.endpoint}/${id}/cancel`, { notes });
+  }
+
+  validateShippoAddress(id:string):Observable<ShippoAddressValidation>{
+    return this.http.post<ShippoAddressValidation>(`/api/shippo/fulfillments/${id}/validate-address`,{});
+  }
+
+  shippoRates(id:string):Observable<ShippoRateQuote>{
+    return this.http.post<ShippoRateQuote>(`/api/shippo/fulfillments/${id}/rates`,{});
+  }
+
+  purchaseShippoLabel(id:string,rate:ShippoRate):Observable<OrderFulfillment>{
+    return this.http.post<OrderFulfillment>(`/api/shippo/fulfillments/${id}/labels`,{
+      rateId:rate.objectId,carrier:rate.carrier,serviceName:rate.serviceName,
+      amount:rate.amount,currency:rate.currency
+    });
+  }
+
+  refundShippoLabel(id:string):Observable<ShippoRefundResult>{
+    return this.http.post<ShippoRefundResult>(`/api/shippo/fulfillments/${id}/labels/refund`,{});
   }
 }

@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Supplier, SupplierRequest, SuppliersService } from './suppliers.service';
+import { PurchasingChannelConfiguration, PurchasingChannelsService } from '../purchasing-channels/purchasing-channels.service';
 
 @Component({
   selector: 'app-suppliers',
@@ -45,6 +46,14 @@ import { Supplier, SupplierRequest, SuppliersService } from './suppliers.service
           <label>Supplier name <span>*</span><input formControlName="name" maxlength="255" placeholder="e.g. Ingredient Solutions LLC" />@if (fieldInvalid('name')) { <small>Supplier name is required.</small> }</label>
           <div class="two-column"><label>Contact name<input formControlName="contactName" maxlength="255" /></label><label>Email<input formControlName="email" type="email" maxlength="255" />@if (fieldInvalid('email')) { <small>Enter a valid email address.</small> }</label></div>
           <div class="two-column"><label>Phone<input formControlName="phone" maxlength="80" /></label><label>Website<input formControlName="website" maxlength="255" placeholder="https://…" /></label></div>
+          <fieldset><legend>Purchasing channel</legend><div class="address">
+            <label>Preferred channel<select formControlName="preferredPurchasingChannelId"><option value="">Select enabled channel</option>@for(channel of enabledChannels();track channel.id){<option [value]="channel.id">{{channel.displayName}}</option>}</select></label>
+            @if (selectedChannelType() === 'EMAIL') {
+              <label>Purchasing email<input formControlName="purchasingEmail" type="email" maxlength="255" placeholder="Falls back to primary email" /></label>
+              <label>CC recipients<input formControlName="purchasingEmailCc" maxlength="500" placeholder="Comma-separated addresses" /></label>
+              <label>Subject template<input formControlName="purchasingEmailSubject" maxlength="255" placeholder="Purchase Order {poNumber} from Signal" /></label>
+            }
+          </div></fieldset>
           <fieldset><legend>Address</legend><div class="address">
             <label>Address line 1<input formControlName="addressLine1" maxlength="255" /></label><label>Address line 2<input formControlName="addressLine2" maxlength="255" /></label>
             <div class="three-column"><label>City<input formControlName="city" maxlength="100" /></label><label>State / province<input formControlName="state" maxlength="100" /></label><label>Postal code<input formControlName="postalCode" maxlength="50" /></label></div>
@@ -68,10 +77,14 @@ import { Supplier, SupplierRequest, SuppliersService } from './suppliers.service
 export class SuppliersComponent implements OnInit {
   private readonly service = inject(SuppliersService);
   private readonly fb = inject(FormBuilder);
+  private readonly purchasingChannelsService = inject(PurchasingChannelsService);
   readonly suppliers = signal<Supplier[]>([]); readonly loading = signal(true); readonly saving = signal(false);
   readonly error = signal(''); readonly notice = signal(''); readonly formError = signal(''); readonly query = signal('');
   readonly statusFilter = signal<'active' | 'inactive' | 'all'>('active'); readonly editorOpen = signal(false);
   readonly selected = signal<Supplier | null>(null); readonly pendingDeactivate = signal<Supplier | null>(null);
+  readonly channels = signal<PurchasingChannelConfiguration[]>([]);
+  readonly enabledChannels = computed(()=>this.channels().filter(c=>c.enabled));
+  readonly selectedChannelType = computed(()=>this.channels().find(c=>c.id===this.form.controls.preferredPurchasingChannelId.value)?.channelType||'MANUAL');
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
   readonly filtered = computed(() => {
     const term = this.query().trim().toLowerCase(), status = this.statusFilter(), direction = this.sortDirection() === 'asc' ? 1 : -1;
@@ -82,12 +95,13 @@ export class SuppliersComponent implements OnInit {
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(255)]], contactName: [''],
     email: ['', Validators.email], phone: [''], website: [''], addressLine1: [''], addressLine2: [''],
+    purchasingChannel: ['MANUAL' as 'MANUAL'|'EMAIL'], preferredPurchasingChannelId: [''], purchasingEmail: ['', Validators.email], purchasingEmailCc: [''], purchasingEmailSubject: [''],
     city: [''], state: [''], postalCode: [''], country: [''], notes: [''], active: true
   });
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void { this.load(); this.purchasingChannelsService.all().subscribe({next:v=>this.channels.set(v),error:e=>this.error.set(this.messageFor(e,'Purchasing channels could not be loaded.'))}); }
   load(): void { this.loading.set(true); this.service.getAll().subscribe({next:v=>{this.suppliers.set(v);this.loading.set(false);},error:e=>{this.error.set(this.messageFor(e,'Suppliers could not be loaded.'));this.loading.set(false);}}); }
-  openCreate(): void { this.selected.set(null); this.form.reset({name:'',contactName:'',email:'',phone:'',website:'',addressLine1:'',addressLine2:'',city:'',state:'',postalCode:'',country:'',notes:'',active:true}); this.formError.set(''); this.editorOpen.set(true); }
-  openEdit(s: Supplier): void { this.selected.set(s); this.form.reset({name:s.name,contactName:s.contactName||'',email:s.email||'',phone:s.phone||'',website:s.website||'',addressLine1:s.addressLine1||'',addressLine2:s.addressLine2||'',city:s.city||'',state:s.state||'',postalCode:s.postalCode||'',country:s.country||'',notes:s.notes||'',active:s.active}); this.formError.set(''); this.editorOpen.set(true); }
+  openCreate(): void { const preferred=this.enabledChannels().find(c=>c.code==='MANUAL')||this.enabledChannels()[0];this.selected.set(null); this.form.reset({name:'',contactName:'',email:'',phone:'',website:'',purchasingChannel:preferred?.channelType||'MANUAL',preferredPurchasingChannelId:preferred?.id||'',purchasingEmail:'',purchasingEmailCc:'',purchasingEmailSubject:'',addressLine1:'',addressLine2:'',city:'',state:'',postalCode:'',country:'',notes:'',active:true}); this.formError.set(''); this.editorOpen.set(true); }
+  openEdit(s: Supplier): void { this.selected.set(s); this.form.reset({name:s.name,contactName:s.contactName||'',email:s.email||'',phone:s.phone||'',website:s.website||'',purchasingChannel:s.purchasingChannel||'MANUAL',preferredPurchasingChannelId:s.preferredPurchasingChannel?.id||'',purchasingEmail:s.purchasingEmail||'',purchasingEmailCc:s.purchasingEmailCc||'',purchasingEmailSubject:s.purchasingEmailSubject||'',addressLine1:s.addressLine1||'',addressLine2:s.addressLine2||'',city:s.city||'',state:s.state||'',postalCode:s.postalCode||'',country:s.country||'',notes:s.notes||'',active:s.active}); this.formError.set(''); this.editorOpen.set(true); }
   closeEditor(): void { if (!this.saving()) this.editorOpen.set(false); }
   save(): void { if(this.form.invalid){this.form.markAllAsTouched();return;} const selected=this.selected(), request=this.request(); const operation=selected?this.service.update(selected.id,request):this.service.create(request); this.saving.set(true); this.formError.set(''); operation.subscribe({next:s=>{this.suppliers.update(items=>selected?items.map(i=>i.id===s.id?s:i):[...items,s]);this.saving.set(false);this.editorOpen.set(false);this.showNotice(selected?'Supplier updated.':'Supplier added.');},error:e=>{this.formError.set(this.messageFor(e,'The supplier could not be saved.'));this.saving.set(false);}}); }
   deactivate(): void { const s=this.pendingDeactivate(); if(!s)return; this.pendingDeactivate.set(null); this.setActive(s,false); }
@@ -95,8 +109,8 @@ export class SuppliersComponent implements OnInit {
   sortBy(_: 'name'):void { this.sortDirection.update(v=>v==='asc'?'desc':'asc'); } sortMark(_: 'name'):string{return this.sortDirection()==='asc'?'↑':'↓';}
   location(s:Supplier):string{return [s.city,s.state,s.country].filter(Boolean).join(', ')||'Not specified';}
   fieldInvalid(name:'name'|'email'):boolean{const c=this.form.controls[name];return c.invalid&&(c.dirty||c.touched);}
-  private request():SupplierRequest{const v=this.form.getRawValue(), text=(x:string)=>x.trim()||null; return {name:v.name.trim(),contactName:text(v.contactName),email:text(v.email),phone:text(v.phone),website:text(v.website),addressLine1:text(v.addressLine1),addressLine2:text(v.addressLine2),city:text(v.city),state:text(v.state),postalCode:text(v.postalCode),country:text(v.country),notes:text(v.notes),active:v.active};}
-  private requestFromSupplier(s:Supplier):SupplierRequest{return {name:s.name,contactName:s.contactName,email:s.email,phone:s.phone,website:s.website,addressLine1:s.addressLine1,addressLine2:s.addressLine2,city:s.city,state:s.state,postalCode:s.postalCode,country:s.country,notes:s.notes,active:s.active};}
+  private request():SupplierRequest{const v=this.form.getRawValue(), text=(x:string)=>x.trim()||null,channel=this.channels().find(c=>c.id===v.preferredPurchasingChannelId); return {name:v.name.trim(),contactName:text(v.contactName),email:text(v.email),purchasingChannel:channel?.channelType||'MANUAL',preferredPurchasingChannel:channel||null,purchasingEmail:text(v.purchasingEmail),purchasingEmailCc:text(v.purchasingEmailCc),purchasingEmailSubject:text(v.purchasingEmailSubject),phone:text(v.phone),website:text(v.website),addressLine1:text(v.addressLine1),addressLine2:text(v.addressLine2),city:text(v.city),state:text(v.state),postalCode:text(v.postalCode),country:text(v.country),notes:text(v.notes),active:v.active};}
+  private requestFromSupplier(s:Supplier):SupplierRequest{return {name:s.name,contactName:s.contactName,email:s.email,purchasingChannel:s.purchasingChannel||'MANUAL',preferredPurchasingChannel:s.preferredPurchasingChannel,purchasingEmail:s.purchasingEmail,purchasingEmailCc:s.purchasingEmailCc,purchasingEmailSubject:s.purchasingEmailSubject,phone:s.phone,website:s.website,addressLine1:s.addressLine1,addressLine2:s.addressLine2,city:s.city,state:s.state,postalCode:s.postalCode,country:s.country,notes:s.notes,active:s.active};}
   private showNotice(m:string):void{this.notice.set(m);setTimeout(()=>this.notice.set(''),3500);}
   private messageFor(e:HttpErrorResponse,f:string):string{if(e.status===0)return'The inventory API is unavailable. Confirm Spring Boot is running.';if(e.status===401||e.status===403)return'Your session is not authorized for this operation.';if(e.status===400||e.status===409)return e.error?.message||e.error?.detail||'Check the values; the supplier name may already exist.';return e.error?.message||e.error?.detail||f;}
 }

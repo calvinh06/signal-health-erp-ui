@@ -1,6 +1,6 @@
-import { HttpClient } from "@angular/common/http";
-import { Injectable, inject } from "@angular/core";
-import { Observable } from "rxjs";
+import { HttpClient, HttpResponse } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
 export interface PurchaseOrderLine {
   id: string;
   rawMaterialId: string;
@@ -37,6 +37,10 @@ export interface PurchaseOrder {
   poNumber: string;
   supplierId: string;
   supplierName: string;
+  purchasingChannel: 'MANUAL' | 'EMAIL';
+  purchasingChannelId: string | null;
+  purchasingChannelName: string | null;
+  purchasingRecipient: string | null;
   shipToStorageLocationId: string;
   shipToStorageLocationCode: string;
   status: string;
@@ -45,6 +49,17 @@ export interface PurchaseOrder {
   currency: string;
   notes: string | null;
   totalAmount: number;
+  approvedAt: string | null;
+  approvedBy: string | null;
+  sentAt: string | null;
+  sentBy: string | null;
+  dispatchChannel: string | null;
+  dispatchRecipient: string | null;
+  dispatchCc: string | null;
+  dispatchStatus: string | null;
+  dispatchAttemptedAt: string | null;
+  dispatchError: string | null;
+  dispatchAttemptCount: number;
   createdBy: string;
   updatedBy: string;
   createdAt: string;
@@ -54,6 +69,7 @@ export interface PurchaseOrder {
 }
 export interface CreatePurchaseOrderRequest {
   supplierId: string;
+  purchasingChannelId: string;
   shipToStorageLocationId: string;
   orderDate: string;
   expectedDate: string | null;
@@ -80,10 +96,10 @@ export interface CreateReceiptRequest {
     notes: string | null;
   }>;
 }
-@Injectable({ providedIn: "root" })
+@Injectable({ providedIn: 'root' })
 export class PurchaseOrdersService {
   private readonly http = inject(HttpClient);
-  private readonly endpoint = "/api/purchase-orders";
+  private readonly endpoint = '/api/purchase-orders';
   all(): Observable<PurchaseOrder[]> {
     return this.http.get<PurchaseOrder[]>(this.endpoint);
   }
@@ -93,8 +109,20 @@ export class PurchaseOrdersService {
   update(id: string, r: CreatePurchaseOrderRequest): Observable<PurchaseOrder> {
     return this.http.put<PurchaseOrder>(`${this.endpoint}/${id}`, r);
   }
-  submit(id: string): Observable<PurchaseOrder> {
-    return this.http.post<PurchaseOrder>(`${this.endpoint}/${id}/submit`, {});
+  approve(id: string): Observable<PurchaseOrder> {
+    return this.http.post<PurchaseOrder>(`${this.endpoint}/${id}/approve`, {});
+  }
+  markSent(id: string): Observable<PurchaseOrder> {
+    return this.http.post<PurchaseOrder>(`${this.endpoint}/${id}/mark-sent`, {});
+  }
+  sendEmail(id: string, resend = false): Observable<PurchaseOrder> {
+    return this.http.post<PurchaseOrder>(`${this.endpoint}/${id}/send-email?resend=${resend}`, {});
+  }
+  downloadDocument(id: string): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.endpoint}/${id}/document`, {
+      observe: 'response',
+      responseType: 'blob',
+    });
   }
   cancel(id: string): Observable<PurchaseOrder> {
     return this.http.post<PurchaseOrder>(`${this.endpoint}/${id}/cancel`, {});

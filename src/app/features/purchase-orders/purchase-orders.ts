@@ -1,5 +1,5 @@
-import { CommonModule } from "@angular/common";
-import { HttpErrorResponse } from "@angular/common/http";
+import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,25 +7,23 @@ import {
   computed,
   inject,
   signal,
-} from "@angular/core";
-import { FormsModule } from "@angular/forms";
-import { forkJoin } from "rxjs";
-import {
-  RawMaterial,
-  RawMaterialsService,
-} from "../raw-materials/raw-materials.service";
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
+import { RawMaterial, RawMaterialsService } from '../raw-materials/raw-materials.service';
 import {
   StorageLocation,
   StorageLocationsService,
-} from "../storage-locations/storage-locations.service";
-import { Supplier, SuppliersService } from "../suppliers/suppliers.service";
+} from '../storage-locations/storage-locations.service';
+import { Supplier, SuppliersService } from '../suppliers/suppliers.service';
+import { PurchasingChannelConfiguration, PurchasingChannelsService } from '../purchasing-channels/purchasing-channels.service';
 import {
   CreatePurchaseOrderRequest,
   CreateReceiptRequest,
   PurchaseOrder,
   PurchaseOrderLine,
   PurchaseOrdersService,
-} from "./purchase-orders.service";
+} from './purchase-orders.service';
 interface DraftLine {
   key: number;
   rawMaterialId: string;
@@ -44,7 +42,7 @@ interface ReceiptDraft {
   notes: string;
 }
 @Component({
-  selector: "app-purchase-orders",
+  selector: 'app-purchase-orders',
   imports: [CommonModule, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -53,18 +51,14 @@ interface ReceiptDraft {
         <p>SUPPLIER PURCHASING</p>
         <h1>Purchase Orders</h1>
         <span
-          >Order ingredients, receive supplier lots, and create quarantined
-          raw-material inventory.</span
+          >Order ingredients, receive supplier lots, and create quarantined raw-material
+          inventory.</span
         >
       </div>
-      <button class="primary" (click)="openCreate()">
-        + Create purchase order
-      </button>
+      <button class="primary" (click)="openCreate()">+ Create purchase order</button>
     </section>
     @if (error()) {
-      <div class="notice error">
-        {{ error() }}<button (click)="error.set('')">×</button>
-      </div>
+      <div class="notice error">{{ error() }}<button (click)="error.set('')">×</button></div>
     }
     @if (notice()) {
       <div class="notice success">{{ notice() }}</div>
@@ -74,13 +68,13 @@ interface ReceiptDraft {
         <span>Total purchase orders</span><strong>{{ orders().length }}</strong>
       </article>
       <article>
-        <span>Draft</span><strong>{{ count("DRAFT") }}</strong>
+        <span>Draft</span><strong>{{ count('DRAFT') }}</strong>
       </article>
       <article>
         <span>Awaiting receipt</span><strong>{{ awaitingCount() }}</strong>
       </article>
       <article>
-        <span>Received</span><strong>{{ count("RECEIVED") }}</strong>
+        <span>Received</span><strong>{{ count('RECEIVED') }}</strong>
       </article>
     </section>
     <section class="panel">
@@ -125,33 +119,39 @@ interface ReceiptDraft {
                   <td>{{ o.supplierName }}</td>
                   <td>{{ o.lines.length }}</td>
                   <td>{{ o.totalAmount | currency: o.currency }}</td>
-                  <td>{{ o.expectedDate ? (o.expectedDate | date) : "—" }}</td>
+                  <td>{{ o.expectedDate ? (o.expectedDate | date) : '—' }}</td>
                   <td>
-                    <span class="badge" [attr.data-status]="o.status">{{
-                      label(o.status)
-                    }}</span>
+                    <span class="badge" [attr.data-status]="o.status">{{ label(o.status) }}</span>
                   </td>
                   <td>{{ receivedPercent(o) }}%</td>
                   <td class="actions">
                     <button (click)="detail.set(o)">View</button>
-                    @if (o.status === "DRAFT") {
+                    @if (o.status === 'DRAFT') {
                       <button (click)="openEdit(o)">Edit</button>
-                      <button class="primary" (click)="submit(o)">
-                        Submit
-                      </button>
+                      <button class="primary" (click)="approve(o)">Approve</button>
+                    }
+                    @if (o.status !== 'DRAFT' && o.status !== 'CANCELLED') {
+                      <button (click)="downloadDocument(o)">Download PO</button>
+                    }
+                    @if (o.status === 'APPROVED') {
+                      @if (o.purchasingChannel === 'EMAIL') { <button class="primary" (click)="sendEmail(o)">Email PO</button> }
+                      @else { <button class="primary" (click)="markSent(o)">Mark sent</button> }
+                    }
+                    @if (o.status === 'SENT' && o.dispatchChannel === 'EMAIL') { <button (click)="sendEmail(o, true)">Resend email</button> }
+                    @if (
+                      o.status === 'SENT' ||
+                      o.status === 'SUBMITTED' ||
+                      o.status === 'PARTIALLY_RECEIVED'
+                    ) {
+                      <button class="primary" (click)="openReceive(o)">Receive</button>
                     }
                     @if (
-                      o.status === "SUBMITTED" ||
-                      o.status === "PARTIALLY_RECEIVED"
+                      o.status === 'DRAFT' ||
+                      o.status === 'APPROVED' ||
+                      o.status === 'SENT' ||
+                      o.status === 'SUBMITTED'
                     ) {
-                      <button class="primary" (click)="openReceive(o)">
-                        Receive
-                      </button>
-                    }
-                    @if (o.status === "DRAFT" || o.status === "SUBMITTED") {
-                      <button class="danger-text" (click)="cancel(o)">
-                        Cancel
-                      </button>
+                      <button class="danger-text" (click)="cancel(o)">Cancel</button>
                     }
                   </td>
                 </tr>
@@ -168,9 +168,7 @@ interface ReceiptDraft {
             <div>
               <p>PURCHASE ORDER ENTRY</p>
               <h2>
-                {{
-                  editingId() ? "Edit purchase order" : "Create purchase order"
-                }}
+                {{ editingId() ? 'Edit purchase order' : 'Create purchase order' }}
               </h2>
             </div>
             <button class="close" (click)="closeCreate()">×</button>
@@ -179,21 +177,16 @@ interface ReceiptDraft {
             <div class="grid">
               <label
                 >Supplier <span>*</span
-                ><select
-                  [ngModel]="supplierId()"
-                  (ngModelChange)="supplierId.set($event)"
-                >
+                ><select [ngModel]="supplierId()" (ngModelChange)="selectSupplier($event)">
                   <option value="">Select active supplier</option>
                   @for (s of activeSuppliers(); track s.id) {
                     <option [value]="s.id">{{ s.name }}</option>
                   }
                 </select></label
+              ><label>Purchasing channel <span>*</span><select [ngModel]="purchasingChannelId()" (ngModelChange)="purchasingChannelId.set($event)"><option value="">Select enabled channel</option>@for(c of enabledPurchasingChannels();track c.id){<option [value]="c.id">{{c.displayName}}</option>}</select></label
               ><label
                 >Ship-to location <span>*</span
-                ><select
-                  [ngModel]="locationId()"
-                  (ngModelChange)="locationId.set($event)"
-                >
+                ><select [ngModel]="locationId()" (ngModelChange)="locationId.set($event)">
                   <option value="">Select receiving location</option>
                   @for (l of activeLocations(); track l.id) {
                     <option [value]="l.id">{{ l.code }} — {{ l.name }}</option>
@@ -232,9 +225,7 @@ interface ReceiptDraft {
                     >
                       <option value="">Select material</option>
                       @for (m of activeMaterials(); track m.id) {
-                        <option [value]="m.id">
-                          {{ m.materialCode }} — {{ m.name }}
-                        </option>
+                        <option [value]="m.id">{{ m.materialCode }} — {{ m.name }}</option>
                       }
                     </select></label
                   ><label
@@ -244,15 +235,10 @@ interface ReceiptDraft {
                       min="0.0001"
                       step="0.0001"
                       [ngModel]="line.quantity"
-                      (ngModelChange)="
-                        updateLine(i, 'quantity', $event)
-                      " /></label
+                      (ngModelChange)="updateLine(i, 'quantity', $event)" /></label
                   ><label
                     >Unit <span>*</span
-                    ><select
-                      [ngModel]="line.unit"
-                      (ngModelChange)="updateLine(i, 'unit', $event)"
-                    >
+                    ><select [ngModel]="line.unit" (ngModelChange)="updateLine(i, 'unit', $event)">
                       @for (u of units; track u) {
                         <option [value]="u">{{ u }}</option>
                       }
@@ -268,9 +254,7 @@ interface ReceiptDraft {
                   /></label>
                   <div>
                     <span>Line total</span
-                    ><strong>{{
-                      lineTotal(line) | currency: currency()
-                    }}</strong>
+                    ><strong>{{ lineTotal(line) | currency: currency() }}</strong>
                   </div>
                   <button
                     class="danger-text"
@@ -299,13 +283,7 @@ interface ReceiptDraft {
             <footer>
               <button (click)="closeCreate()">Cancel</button
               ><button class="primary" [disabled]="saving()" (click)="save()">
-                {{
-                  saving()
-                    ? "Saving…"
-                    : editingId()
-                      ? "Save draft"
-                      : "Create draft"
-                }}
+                {{ saving() ? 'Saving…' : editingId() ? 'Save draft' : 'Create draft' }}
               </button>
             </footer>
           </section>
@@ -333,8 +311,8 @@ interface ReceiptDraft {
             /></label>
           </div>
           <p class="help">
-            Enter received quantities. Each entered supplier lot creates a
-            quarantined internal raw-material lot.
+            Enter received quantities. Each entered supplier lot creates a quarantined internal
+            raw-material lot.
           </p>
           <section class="receipt-lines">
             @for (line of receivableLines(); track line.id) {
@@ -353,47 +331,33 @@ interface ReceiptDraft {
                     [max]="line.quantityRemaining"
                     step="0.0001"
                     [ngModel]="receiptFor(line.id).quantity"
-                    (ngModelChange)="
-                      updateReceipt(line.id, 'quantity', $event)
-                    " /></label
+                    (ngModelChange)="updateReceipt(line.id, 'quantity', $event)" /></label
                 ><label
                   >Supplier lot number<input
                     [ngModel]="receiptFor(line.id).supplierLotNumber"
-                    (ngModelChange)="
-                      updateReceipt(line.id, 'supplierLotNumber', $event)
-                    " /></label
+                    (ngModelChange)="updateReceipt(line.id, 'supplierLotNumber', $event)" /></label
                 ><label
                   >Expiration date<input
                     type="date"
                     [ngModel]="receiptFor(line.id).expirationDate"
-                    (ngModelChange)="
-                      updateReceipt(line.id, 'expirationDate', $event)
-                    " /></label
+                    (ngModelChange)="updateReceipt(line.id, 'expirationDate', $event)" /></label
                 ><label
                   >Storage location<select
                     [ngModel]="receiptFor(line.id).storageLocationId"
-                    (ngModelChange)="
-                      updateReceipt(line.id, 'storageLocationId', $event)
-                    "
+                    (ngModelChange)="updateReceipt(line.id, 'storageLocationId', $event)"
                   >
                     <option value="">
-                      PO ship-to ({{
-                        receiveTarget()!.shipToStorageLocationCode
-                      }})
+                      PO ship-to ({{ receiveTarget()!.shipToStorageLocationCode }})
                     </option>
                     @for (l of activeLocations(); track l.id) {
-                      <option [value]="l.id">
-                        {{ l.code }} — {{ l.name }}
-                      </option>
+                      <option [value]="l.id">{{ l.code }} — {{ l.name }}</option>
                     }
                   </select></label
                 ><label class="check"
                   ><input
                     type="checkbox"
                     [ngModel]="receiptFor(line.id).coaReceived"
-                    (ngModelChange)="
-                      updateReceipt(line.id, 'coaReceived', $event)
-                    "
+                    (ngModelChange)="updateReceipt(line.id, 'coaReceived', $event)"
                   />
                   COA received</label
                 >
@@ -413,7 +377,7 @@ interface ReceiptDraft {
           <footer>
             <button (click)="receiveTarget.set(null)">Cancel</button
             ><button class="primary" [disabled]="saving()" (click)="receive()">
-              {{ saving() ? "Receiving…" : "Receive materials" }}
+              {{ saving() ? 'Receiving…' : 'Receive materials' }}
             </button>
           </footer>
         </aside>
@@ -426,10 +390,7 @@ interface ReceiptDraft {
             <div>
               <p>PURCHASE ORDER</p>
               <h2>{{ detail()!.poNumber }}</h2>
-              <span
-                >{{ detail()!.supplierName }} ·
-                {{ label(detail()!.status) }}</span
-              >
+              <span>{{ detail()!.supplierName }} · {{ label(detail()!.status) }}</span>
             </div>
             <button class="close" (click)="detail.set(null)">×</button>
           </header>
@@ -444,16 +405,12 @@ interface ReceiptDraft {
                 <span
                   >{{ line.quantityReceived }} / {{ line.quantityOrdered }}
                   {{ unitLabel(line.unitOfMeasure) }}</span
-                ><strong>{{
-                  line.lineTotal | currency: detail()!.currency
-                }}</strong>
+                ><strong>{{ line.lineTotal | currency: detail()!.currency }}</strong>
               </div>
             }
             <div class="po-total">
               <span>Total</span
-              ><strong>{{
-                detail()!.totalAmount | currency: detail()!.currency
-              }}</strong>
+              ><strong>{{ detail()!.totalAmount | currency: detail()!.currency }}</strong>
             </div>
             <h3>Receipts</h3>
             @if (!detail()!.receipts.length) {
@@ -465,18 +422,26 @@ interface ReceiptDraft {
                 ><span>{{ r.receivedDate | date }}</span>
                 @for (line of r.lines; track line.id) {
                   <small
-                    >{{ line.rawMaterialName }} · {{ line.quantityReceived }} ·
-                    Internal lot {{ line.internalLotNumber }} · Supplier lot
-                    {{ line.supplierLotNumber }}</small
+                    >{{ line.rawMaterialName }} · {{ line.quantityReceived }} · Internal lot
+                    {{ line.internalLotNumber }} · Supplier lot {{ line.supplierLotNumber }}</small
                   >
                 }
               </article>
             }
             <h3>Audit</h3>
             <p class="help">
-              Created {{ detail()!.createdAt | date: "medium" }} by
-              {{ detail()!.createdBy }}<br />Updated
-              {{ detail()!.updatedAt | date: "medium" }} by
+              @if (detail()!.approvedAt) {
+                Approved {{ detail()!.approvedAt | date: 'medium' }} by {{ detail()!.approvedBy
+                }}<br />
+              }
+              @if (detail()!.sentAt) {
+                Sent {{ detail()!.sentAt | date: 'medium' }} by {{ detail()!.sentBy }}<br />
+              }
+              Channel {{ detail()!.purchasingChannel }}@if (detail()!.purchasingRecipient) { · {{ detail()!.purchasingRecipient }} }<br />
+              @if (detail()!.dispatchStatus) { Dispatch {{ detail()!.dispatchStatus }} · attempts {{ detail()!.dispatchAttemptCount }}<br /> }
+              @if (detail()!.dispatchError) { Last error: {{ detail()!.dispatchError }}<br /> }
+              Created {{ detail()!.createdAt | date: 'medium' }} by {{ detail()!.createdBy
+              }}<br />Updated {{ detail()!.updatedAt | date: 'medium' }} by
               {{ detail()!.updatedBy }}
             </p>
           </section>
@@ -606,15 +571,17 @@ interface ReceiptDraft {
         border-radius: 999px;
         background: #eef1f0;
       }
-      .badge[data-status="SUBMITTED"],
-      .badge[data-status="PARTIALLY_RECEIVED"] {
+      .badge[data-status='APPROVED'],
+      .badge[data-status='SENT'],
+      .badge[data-status='SUBMITTED'],
+      .badge[data-status='PARTIALLY_RECEIVED'] {
         background: #fff1d5;
       }
-      .badge[data-status="RECEIVED"] {
+      .badge[data-status='RECEIVED'] {
         background: #e2f4eb;
         color: #236448;
       }
-      .badge[data-status="CANCELLED"] {
+      .badge[data-status='CANCELLED'] {
         background: #f4e6e6;
         color: #8a3d3d;
       }
@@ -808,58 +775,51 @@ interface ReceiptDraft {
 export class PurchaseOrdersComponent implements OnInit {
   private readonly service = inject(PurchaseOrdersService);
   private readonly suppliersService = inject(SuppliersService);
+  private readonly purchasingChannelsService = inject(PurchasingChannelsService);
   private readonly materialsService = inject(RawMaterialsService);
   private readonly locationsService = inject(StorageLocationsService);
   readonly orders = signal<PurchaseOrder[]>([]);
   readonly suppliers = signal<Supplier[]>([]);
+  readonly purchasingChannels = signal<PurchasingChannelConfiguration[]>([]);
+  readonly enabledPurchasingChannels = computed(()=>this.purchasingChannels().filter(c=>c.enabled));
   readonly materials = signal<RawMaterial[]>([]);
   readonly locations = signal<StorageLocation[]>([]);
   readonly loading = signal(true);
   readonly saving = signal(false);
-  readonly error = signal("");
-  readonly notice = signal("");
-  readonly query = signal("");
-  readonly status = signal("");
+  readonly error = signal('');
+  readonly notice = signal('');
+  readonly query = signal('');
+  readonly status = signal('');
   readonly createOpen = signal(false);
-  readonly editingId = signal("");
+  readonly editingId = signal('');
   readonly detail = signal<PurchaseOrder | null>(null);
   readonly receiveTarget = signal<PurchaseOrder | null>(null);
-  readonly supplierId = signal("");
-  readonly locationId = signal("");
+  readonly supplierId = signal('');
+  readonly purchasingChannelId = signal('');
+  readonly locationId = signal('');
   readonly orderDate = signal(this.today());
-  readonly expectedDate = signal("");
-  readonly currency = signal("USD");
-  readonly notes = signal("");
+  readonly expectedDate = signal('');
+  readonly currency = signal('USD');
+  readonly notes = signal('');
   readonly draftLines = signal<DraftLine[]>([]);
-  readonly formError = signal("");
+  readonly formError = signal('');
   readonly receivedDate = signal(this.today());
-  readonly receiptNotes = signal("");
+  readonly receiptNotes = signal('');
   readonly receiptDrafts = signal<ReceiptDraft[]>([]);
   readonly statuses = [
-    "DRAFT",
-    "SUBMITTED",
-    "PARTIALLY_RECEIVED",
-    "RECEIVED",
-    "CANCELLED",
+    'DRAFT',
+    'APPROVED',
+    'SENT',
+    'SUBMITTED',
+    'PARTIALLY_RECEIVED',
+    'RECEIVED',
+    'CANCELLED',
   ];
-  readonly units = [
-    "GRAM",
-    "KILOGRAM",
-    "MILLIGRAM",
-    "LITER",
-    "MILLILITER",
-    "EACH",
-  ];
+  readonly units = ['GRAM', 'KILOGRAM', 'MILLIGRAM', 'LITER', 'MILLILITER', 'EACH'];
   private key = 0;
-  readonly activeSuppliers = computed(() =>
-    this.suppliers().filter((x) => x.active),
-  );
-  readonly activeMaterials = computed(() =>
-    this.materials().filter((x) => x.active),
-  );
-  readonly activeLocations = computed(() =>
-    this.locations().filter((x) => x.active),
-  );
+  readonly activeSuppliers = computed(() => this.suppliers().filter((x) => x.active));
+  readonly activeMaterials = computed(() => this.materials().filter((x) => x.active));
+  readonly activeLocations = computed(() => this.locations().filter((x) => x.active));
   readonly filtered = computed(() => {
     const q = this.query().toLowerCase(),
       s = this.status();
@@ -872,7 +832,7 @@ export class PurchaseOrdersComponent implements OnInit {
             o.supplierName,
             ...o.lines.flatMap((x) => [x.rawMaterialCode, x.rawMaterialName]),
           ]
-            .join(" ")
+            .join(' ')
             .toLowerCase()
             .includes(q)),
     );
@@ -881,10 +841,7 @@ export class PurchaseOrdersComponent implements OnInit {
     this.draftLines().reduce((n, l) => n + this.lineTotal(l), 0),
   );
   readonly receivableLines = computed(
-    () =>
-      this.receiveTarget()?.lines.filter(
-        (x) => Number(x.quantityRemaining) > 0,
-      ) || [],
+    () => this.receiveTarget()?.lines.filter((x) => Number(x.quantityRemaining) > 0) || [],
   );
   ngOnInit() {
     this.load();
@@ -894,43 +851,47 @@ export class PurchaseOrdersComponent implements OnInit {
     forkJoin({
       orders: this.service.all(),
       suppliers: this.suppliersService.getAll(),
+      purchasingChannels: this.purchasingChannelsService.all(),
       materials: this.materialsService.getMaterials(),
       locations: this.locationsService.getAll(),
     }).subscribe({
       next: (r) => {
         this.orders.set(r.orders);
         this.suppliers.set(r.suppliers);
+        this.purchasingChannels.set(r.purchasingChannels);
         this.materials.set(r.materials);
         this.locations.set(r.locations);
         this.loading.set(false);
       },
       error: (e) => {
-        this.error.set(this.message(e, "Purchasing data could not be loaded."));
+        this.error.set(this.message(e, 'Purchasing data could not be loaded.'));
         this.loading.set(false);
       },
     });
   }
   openCreate() {
-    this.editingId.set("");
-    this.supplierId.set("");
-    this.locationId.set("");
+    this.editingId.set('');
+    this.supplierId.set('');
+    this.purchasingChannelId.set('');
+    this.locationId.set('');
     this.orderDate.set(this.today());
-    this.expectedDate.set("");
-    this.currency.set("USD");
-    this.notes.set("");
+    this.expectedDate.set('');
+    this.currency.set('USD');
+    this.notes.set('');
     this.draftLines.set([]);
     this.addLine();
-    this.formError.set("");
+    this.formError.set('');
     this.createOpen.set(true);
   }
   openEdit(o: PurchaseOrder) {
     this.editingId.set(o.id);
     this.supplierId.set(o.supplierId);
+    this.purchasingChannelId.set(o.purchasingChannelId||'');
     this.locationId.set(o.shipToStorageLocationId);
     this.orderDate.set(o.orderDate);
-    this.expectedDate.set(o.expectedDate || "");
+    this.expectedDate.set(o.expectedDate || '');
     this.currency.set(o.currency);
-    this.notes.set(o.notes || "");
+    this.notes.set(o.notes || '');
     this.draftLines.set(
       o.lines.map((line) => ({
         key: ++this.key,
@@ -938,10 +899,10 @@ export class PurchaseOrdersComponent implements OnInit {
         quantity: Number(line.quantityOrdered),
         unit: line.unitOfMeasure,
         unitCost: Number(line.unitCost),
-        notes: line.notes || "",
+        notes: line.notes || '',
       })),
     );
-    this.formError.set("");
+    this.formError.set('');
     this.createOpen.set(true);
   }
   closeCreate() {
@@ -952,25 +913,24 @@ export class PurchaseOrdersComponent implements OnInit {
       ...x,
       {
         key: ++this.key,
-        rawMaterialId: "",
+        rawMaterialId: '',
         quantity: null,
-        unit: "KILOGRAM",
+        unit: 'KILOGRAM',
         unitCost: null,
-        notes: "",
+        notes: '',
       },
     ]);
   }
   removeLine(i: number) {
-    if (this.draftLines().length > 1)
-      this.draftLines.update((x) => x.filter((_, n) => n !== i));
+    if (this.draftLines().length > 1) this.draftLines.update((x) => x.filter((_, n) => n !== i));
   }
-  updateLine(i: number, field: keyof Omit<DraftLine, "key">, value: unknown) {
+  updateLine(i: number, field: keyof Omit<DraftLine, 'key'>, value: unknown) {
     this.draftLines.update((x) =>
       x.map((l, n) =>
         n === i
           ? {
               ...l,
-              [field]: ["quantity", "unitCost"].includes(field)
+              [field]: ['quantity', 'unitCost'].includes(field)
                 ? value == null
                   ? null
                   : Number(value)
@@ -984,14 +944,12 @@ export class PurchaseOrdersComponent implements OnInit {
     return Number(l.quantity || 0) * Number(l.unitCost || 0);
   }
   save() {
-    if (!this.supplierId() || !this.locationId() || !this.orderDate()) {
-      this.formError.set(
-        "Supplier, ship-to location, and order date are required.",
-      );
+    if (!this.supplierId() || !this.purchasingChannelId() || !this.locationId() || !this.orderDate()) {
+      this.formError.set('Supplier, purchasing channel, ship-to location, and order date are required.');
       return;
     }
     if (this.expectedDate() && this.expectedDate() < this.orderDate()) {
-      this.formError.set("Expected date cannot be before order date.");
+      this.formError.set('Expected date cannot be before order date.');
       return;
     }
     if (
@@ -1005,12 +963,13 @@ export class PurchaseOrdersComponent implements OnInit {
       )
     ) {
       this.formError.set(
-        "Every line requires a material, positive quantity, unit, and nonnegative cost.",
+        'Every line requires a material, positive quantity, unit, and nonnegative cost.',
       );
       return;
     }
     const r: CreatePurchaseOrderRequest = {
       supplierId: this.supplierId(),
+      purchasingChannelId: this.purchasingChannelId(),
       shipToStorageLocationId: this.locationId(),
       orderDate: this.orderDate(),
       expectedDate: this.expectedDate() || null,
@@ -1034,29 +993,59 @@ export class PurchaseOrdersComponent implements OnInit {
         else this.orders.update((x) => [o, ...x]);
         this.saving.set(false);
         this.createOpen.set(false);
-        this.notice.set(
-          `${o.poNumber} ${this.editingId() ? "updated" : "created"} as a draft.`,
-        );
+        this.notice.set(`${o.poNumber} ${this.editingId() ? 'updated' : 'created'} as a draft.`);
       },
       error: (e) => {
-        this.formError.set(
-          this.message(e, "Purchase order could not be created."),
-        );
+        this.formError.set(this.message(e, 'Purchase order could not be created.'));
         this.saving.set(false);
       },
     });
   }
-  submit(o: PurchaseOrder) {
-    if (!confirm(`Submit ${o.poNumber} to ${o.supplierName}?`)) return;
-    this.service.submit(o.id).subscribe({
+  selectSupplier(id:string){this.supplierId.set(id);const supplier=this.suppliers().find(s=>s.id===id);this.purchasingChannelId.set(supplier?.preferredPurchasingChannel?.id||this.enabledPurchasingChannels().find(c=>c.code==='MANUAL')?.id||'');}
+  approve(o: PurchaseOrder) {
+    if (!confirm(`Approve ${o.poNumber}? Its lines will be locked.`)) return;
+    this.service.approve(o.id).subscribe({
       next: (s) => {
         this.replace(s);
-        this.notice.set(`${s.poNumber} submitted and ready for receiving.`);
+        this.notice.set(`${s.poNumber} approved. Download it and send it to the supplier.`);
       },
-      error: (e) =>
-        this.error.set(
-          this.message(e, "Purchase order could not be submitted."),
-        ),
+      error: (e) => this.error.set(this.message(e, 'Purchase order could not be approved.')),
+    });
+  }
+  markSent(o: PurchaseOrder) {
+    if (!confirm(`Confirm ${o.poNumber} was sent to ${o.supplierName}?`)) return;
+    this.service.markSent(o.id).subscribe({
+      next: (s) => {
+        this.replace(s);
+        this.notice.set(`${s.poNumber} marked sent and is ready for receiving.`);
+      },
+      error: (e) => this.error.set(this.message(e, 'Purchase order could not be marked sent.')),
+    });
+  }
+  sendEmail(o: PurchaseOrder, resend = false) {
+    if (!confirm(`${resend ? 'Resend' : 'Email'} ${o.poNumber} PDF to ${o.purchasingRecipient || o.supplierName}?`)) return;
+    this.service.sendEmail(o.id, resend).subscribe({
+      next: (s) => { this.replace(s); this.notice.set(`${s.poNumber} emailed to ${s.dispatchRecipient}.`); },
+      error: (e) => this.error.set(this.message(e, 'Purchase-order email could not be sent.')),
+    });
+  }
+  downloadDocument(o: PurchaseOrder) {
+    this.service.downloadDocument(o.id).subscribe({
+      next: (response) => {
+        const blob = response.body;
+        if (!blob) return;
+        const disposition = response.headers.get('content-disposition');
+        const name =
+          disposition?.match(/filename="?([^";]+)"?/i)?.[1] || `PURCHASE-ORDER-${o.poNumber}.pdf`;
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = name;
+        anchor.click();
+        URL.revokeObjectURL(url);
+        this.notice.set(`${o.poNumber} supplier PDF downloaded.`);
+      },
+      error: (e) => this.error.set(this.message(e, 'Purchase-order PDF could not be generated.')),
     });
   }
   cancel(o: PurchaseOrder) {
@@ -1066,50 +1055,43 @@ export class PurchaseOrdersComponent implements OnInit {
         this.replace(c);
         this.notice.set(`${c.poNumber} cancelled.`);
       },
-      error: (e) =>
-        this.error.set(
-          this.message(e, "Purchase order could not be cancelled."),
-        ),
+      error: (e) => this.error.set(this.message(e, 'Purchase order could not be cancelled.')),
     });
   }
   openReceive(o: PurchaseOrder) {
     this.receiveTarget.set(o);
     this.receivedDate.set(this.today());
-    this.receiptNotes.set("");
-    this.formError.set("");
+    this.receiptNotes.set('');
+    this.formError.set('');
     this.receiptDrafts.set(
       o.lines
         .filter((x) => Number(x.quantityRemaining) > 0)
         .map((x) => ({
           lineId: x.id,
           quantity: null,
-          supplierLotNumber: "",
-          expirationDate: "",
+          supplierLotNumber: '',
+          expirationDate: '',
           coaReceived: false,
-          storageLocationId: "",
-          notes: "",
+          storageLocationId: '',
+          notes: '',
         })),
     );
   }
   receiptFor(id: string) {
     return this.receiptDrafts().find((x) => x.lineId === id)!;
   }
-  updateReceipt(
-    id: string,
-    field: keyof Omit<ReceiptDraft, "lineId">,
-    value: unknown,
-  ) {
+  updateReceipt(id: string, field: keyof Omit<ReceiptDraft, 'lineId'>, value: unknown) {
     this.receiptDrafts.update((xs) =>
       xs.map((x) =>
         x.lineId === id
           ? {
               ...x,
               [field]:
-                field === "quantity"
+                field === 'quantity'
                   ? value == null
                     ? null
                     : Number(value)
-                  : field === "coaReceived"
+                  : field === 'coaReceived'
                     ? Boolean(value)
                     : String(value),
             }
@@ -1122,21 +1104,19 @@ export class PurchaseOrdersComponent implements OnInit {
     if (!target) return;
     const selected = this.receiptDrafts().filter((x) => Number(x.quantity) > 0);
     if (!selected.length) {
-      this.formError.set("Enter a received quantity for at least one line.");
+      this.formError.set('Enter a received quantity for at least one line.');
       return;
     }
     for (const d of selected) {
       const line = target.lines.find((x) => x.id === d.lineId);
       if (!line || Number(d.quantity) > Number(line.quantityRemaining)) {
         this.formError.set(
-          `Received quantity exceeds the remaining quantity for ${line?.rawMaterialName || "a line"}.`,
+          `Received quantity exceeds the remaining quantity for ${line?.rawMaterialName || 'a line'}.`,
         );
         return;
       }
       if (!d.supplierLotNumber.trim()) {
-        this.formError.set(
-          `Supplier lot number is required for ${line.rawMaterialName}.`,
-        );
+        this.formError.set(`Supplier lot number is required for ${line.rawMaterialName}.`);
         return;
       }
       if (d.expirationDate && d.expirationDate < this.receivedDate()) {
@@ -1165,12 +1145,10 @@ export class PurchaseOrdersComponent implements OnInit {
         this.replace(o);
         this.receiveTarget.set(null);
         this.saving.set(false);
-        this.notice.set(
-          `${o.poNumber} receipt recorded; new raw-material lots are quarantined.`,
-        );
+        this.notice.set(`${o.poNumber} receipt recorded; new raw-material lots are quarantined.`);
       },
       error: (e) => {
-        this.formError.set(this.message(e, "Materials could not be received."));
+        this.formError.set(this.message(e, 'Materials could not be received.'));
         this.saving.set(false);
       },
     });
@@ -1185,20 +1163,20 @@ export class PurchaseOrdersComponent implements OnInit {
   }
   awaitingCount() {
     return this.orders().filter(
-      (x) => x.status === "SUBMITTED" || x.status === "PARTIALLY_RECEIVED",
+      (x) => x.status === 'SENT' || x.status === 'SUBMITTED' || x.status === 'PARTIALLY_RECEIVED',
     ).length;
   }
   label(v: string) {
     return (
       v
         ?.toLowerCase()
-        .split("_")
+        .split('_')
         .map((x) => x[0].toUpperCase() + x.slice(1))
-        .join(" ") || ""
+        .join(' ') || ''
     );
   }
   unitLabel(v: string) {
-    return v?.toLowerCase() || "";
+    return v?.toLowerCase() || '';
   }
   private replace(o: PurchaseOrder) {
     this.orders.update((x) => x.map((y) => (y.id === o.id ? o : y)));

@@ -6,7 +6,7 @@ export interface FulfillmentChannelConfiguration{
   id:string;code:string;provider:string;displayName:string;enabled:boolean;testMode:boolean;
   apiKeyEnvVar:string|null;webhookSecretEnvVar:string|null;apiKeyConfigured:boolean;webhookSecretConfigured:boolean;
   shipFromName:string;shipFromCompany:string|null;shipFromLine1:string;shipFromLine2:string|null;
-  shipFromCity:string;shipFromState:string;shipFromPostalCode:string;shipFromCountry:string;shipFromPhone:string|null;
+  shipFromCity:string;shipFromState:string;shipFromPostalCode:string;shipFromCountry:string;shipFromPhone:string|null;shipFromEmail:string|null;
   defaultLength:number;defaultWidth:number;defaultHeight:number;defaultWeight:number;dimensionUnit:string;weightUnit:string;
   defaultCarrier:string|null;defaultService:string|null;labelFormat:string;updatedAt:string;
 }
