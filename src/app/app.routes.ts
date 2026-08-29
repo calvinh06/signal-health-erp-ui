@@ -31,6 +31,8 @@ import { EquipmentComponent } from "./features/equipment/equipment";
 import { EquipmentServiceHistoryComponent } from "./features/equipment/equipment-service-history";
 import { EquipmentConfigurationComponent } from "./features/equipment/equipment-configuration";
 import { EquipmentServiceDashboardComponent } from "./features/equipment/equipment-service-dashboard";
+import { SopDocumentsComponent } from "./features/sop-documents/sop-documents";
+import { ComplaintsComponent } from "./features/complaints/complaints";
 
 export const routes: Routes = [
   { path: "login", component: LoginComponent },
@@ -76,6 +78,8 @@ export const routes: Routes = [
       { path: "equipment/:id/service-history", component: EquipmentServiceHistoryComponent },
       { path: "equipment-configuration", component: EquipmentConfigurationComponent },
       { path: "equipment-service", component: EquipmentServiceDashboardComponent },
+      { path: "sop-documents", component: SopDocumentsComponent },
+      { path: "complaints", component: ComplaintsComponent },
       {
         path: "batch-material-requirements",
         component: BatchMaterialRequirementsComponent,
