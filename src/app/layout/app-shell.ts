@@ -40,6 +40,10 @@ import { AuthService } from '../core/auth/auth.service';
           <a routerLink="/orders" routerLinkActive="active">Orders</a>
           <a routerLink="/fulfillments" routerLinkActive="active">Fulfillments</a>
           <a routerLink="/fulfillment-channels" routerLinkActive="active">Fulfillment Channels</a>
+          <a routerLink="/environment-monitoring" routerLinkActive="active">Environmental Monitoring</a>
+          <a routerLink="/user-access" routerLinkActive="active">User Access Approval</a>
+          <a routerLink="/workflow-approvals" routerLinkActive="active">Workflow Approval</a>
+          <a routerLink="/change-password" routerLinkActive="active">Change Password</a>
         </nav>
         <button (click)="auth.logout()">Sign out</button>
       </aside>

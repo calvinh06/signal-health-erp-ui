@@ -1,13 +1,13 @@
 import { Component, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from './auth.service';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   template: `
     <main class="login-page">
       <section class="login-card">
@@ -20,7 +20,7 @@ import { AuthService } from './auth.service';
           <label>Password<input type="password" formControlName="password" autocomplete="current-password"></label>
           @if (error()) { <p class="error">{{ error() }}</p> }
           <button type="submit" [disabled]="form.invalid || loading()">{{ loading() ? 'Signing in…' : 'Sign in' }}</button>
-        </form>
+        </form><p class="access-request"><a routerLink="/forgot-password">Forgot password?</a><br><br>Need access? <a routerLink="/request-access">Request an account</a></p>
       </section>
     </main>
   `,
@@ -30,7 +30,7 @@ import { AuthService } from './auth.service';
     .brand-mark{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:#7fdfb2;color:#0b1915;font-size:28px;font-weight:800}
     .eyebrow{margin:24px 0 6px;color:#7fdfb2;font-size:12px;letter-spacing:.18em;font-weight:700} h1{margin:0;font-size:34px} .subtle{color:#9fb2ac;line-height:1.5}
     form{display:grid;gap:18px;margin-top:30px} label{display:grid;gap:8px;color:#cbd6d2;font-size:14px;font-weight:600} input{padding:14px 15px;border:1px solid #355149;border-radius:12px;background:#0a1513;color:white;font:inherit;outline:none} input:focus{border-color:#7fdfb2;box-shadow:0 0 0 3px #7fdfb222}
-    button{margin-top:6px;padding:14px;border:0;border-radius:12px;background:#7fdfb2;color:#0c1b17;font:inherit;font-weight:800;cursor:pointer} button:disabled{opacity:.55;cursor:not-allowed}.error{margin:0;color:#ffaaa1;font-size:14px}
+    button{margin-top:6px;padding:14px;border:0;border-radius:12px;background:#7fdfb2;color:#0c1b17;font:inherit;font-weight:800;cursor:pointer} button:disabled{opacity:.55;cursor:not-allowed}.error{margin:0;color:#ffaaa1;font-size:14px}.access-request{margin:22px 0 0;text-align:center;color:#9fb2ac;font-size:13px}.access-request a{color:#7fdfb2;font-weight:750}
   `]
 })
 export class LoginComponent {
